@@ -7,7 +7,6 @@ import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
-import kotlin.math.abs
 
 // tokenIndex == tokens.size (or a null cursor) represents appending at the end.
 @Immutable
@@ -175,13 +174,6 @@ object ExpressionFormatter {
 
     internal fun cleanNumericNoise(value: BigDecimal): BigDecimal {
         if (value.compareTo(BigDecimal.ZERO) == 0) return BigDecimal.ZERO
-        // Snap trig residuals like sin(180°) ≈ 1.22e-16 to zero.
-        if (value.abs() < BigDecimal("1E-13")) {
-            val d = value.toDouble()
-            if (abs(d) < 1e-13 && abs(d) > 0.0 && value.scale() > 13) {
-                return BigDecimal.ZERO
-            }
-        }
         val rounded = value.round(MathContext(14, RoundingMode.HALF_UP)).stripTrailingZeros()
         return if (rounded.compareTo(BigDecimal.ZERO) == 0) BigDecimal.ZERO else rounded
     }

@@ -195,7 +195,7 @@ object MathNotesEngine {
         Regex("""(?<![a-zA-Z0-9_])x(?![a-zA-Z0-9_])""", RegexOption.IGNORE_CASE).containsMatchIn(expr)
 
     private fun formatDouble(value: Double): String {
-        val clean = if (abs(value) < 1e-12) 0.0 else value
+        val clean = if (value == 0.0) 0.0 else value
         return runCatching {
             ExpressionFormatter.formatResult(BigDecimal(clean, mc))
         }.getOrDefault(clean.toString())
@@ -227,33 +227,22 @@ object MathNotesEngine {
         }
 
         private fun parseTerm(): Double {
-            var left = parsePower()
+            var left = parseUnary()
             while (true) {
                 skipWhitespace()
                 when {
-                    match('*') -> left *= parsePower()
+                    match('*') -> left *= parseUnary()
                     match('/') -> {
-                        val right = parsePower()
+                        val right = parseUnary()
                         if (right == 0.0) return Double.NaN
                         left /= right
                     }
                     // Handle implicit multiplication such as 2x or 2(x+1).
                     !isAtEnd() && (peek() == '(' || peek().isLetter()) -> {
-                        left *= parsePower()
+                        left *= parseUnary()
                     }
                     else -> return left
                 }
-            }
-        }
-
-        private fun parsePower(): Double {
-            val base = parseUnary()
-            skipWhitespace()
-            return if (match('^')) {
-                val exponent = parsePower()
-                base.pow(exponent)
-            } else {
-                base
             }
         }
 
@@ -262,7 +251,18 @@ object MathNotesEngine {
             return when {
                 match('+') -> parseUnary()
                 match('-') -> -parseUnary()
-                else -> parsePostfix()
+                else -> parsePower()
+            }
+        }
+
+        private fun parsePower(): Double {
+            val base = parsePostfix()
+            skipWhitespace()
+            return if (match('^')) {
+                val exponent = parseUnary()
+                base.pow(exponent)
+            } else {
+                base
             }
         }
 
@@ -342,9 +342,29 @@ object MathNotesEngine {
             val toRad = { v: Double -> if (angleUnit == AngleUnit.Deg) v * PI / 180.0 else v }
             val fromRad = { v: Double -> if (angleUnit == AngleUnit.Deg) v * 180.0 / PI else v }
             return when (fn) {
-                "sin" -> sin(toRad(arg))
-                "cos" -> cos(toRad(arg))
-                "tan" -> tan(toRad(arg))
+                "sin" -> if (angleUnit == AngleUnit.Deg && abs(arg % 180.0) < 1e-12) {
+                    0.0
+                } else {
+                    val v = sin(toRad(arg))
+                    if (abs(arg) > 1e-9 && abs(v) < 1e-14) 0.0 else v
+                }
+                "cos" -> if (angleUnit == AngleUnit.Deg && abs((arg - 90.0) % 180.0) < 1e-12) {
+                    0.0
+                } else {
+                    val v = cos(toRad(arg))
+                    if (abs(v) < 1e-14) 0.0 else v
+                }
+                "tan" -> {
+                    val rad = toRad(arg)
+                    if ((angleUnit == AngleUnit.Deg && abs((arg - 90.0) % 180.0) < 1e-12) || abs(cos(rad)) < 1e-14) {
+                        Double.NaN
+                    } else if (angleUnit == AngleUnit.Deg && abs(arg % 180.0) < 1e-12) {
+                        0.0
+                    } else {
+                        val v = tan(rad)
+                        if (abs(arg) > 1e-9 && abs(v) < 1e-14) 0.0 else v
+                    }
+                }
                 "asin" -> fromRad(asin(arg))
                 "acos" -> fromRad(acos(arg))
                 "atan" -> fromRad(atan(arg))

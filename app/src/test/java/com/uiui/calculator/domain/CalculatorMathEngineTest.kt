@@ -172,4 +172,58 @@ class CalculatorMathEngineTest {
         assertTrue(res is EvalResult.Success)
         assertEquals("0.3", ExpressionFormatter.formatResult((res as EvalResult.Success).value))
     }
+
+    @Test
+    fun unaryMinusHasLowerPrecedenceThanExponentiation() {
+        // -2^2 = -4
+        val negPow = listOf(
+            CalculatorToken.BinaryOp(BinaryOperator.SUBTRACT),
+            CalculatorToken.Number("2"),
+            CalculatorToken.BinaryOp(BinaryOperator.POWER),
+            CalculatorToken.Number("2")
+        )
+        assertEquals(-4.0, evalValue(negPow), 1e-9)
+
+        // (-2)^2 = 4
+        val parenPow = listOf(
+            CalculatorToken.LeftParen,
+            CalculatorToken.BinaryOp(BinaryOperator.SUBTRACT),
+            CalculatorToken.Number("2"),
+            CalculatorToken.RightParen,
+            CalculatorToken.BinaryOp(BinaryOperator.POWER),
+            CalculatorToken.Number("2")
+        )
+        assertEquals(4.0, evalValue(parenPow), 1e-9)
+
+        // 2^-3 = 0.125
+        val negExp = listOf(
+            CalculatorToken.Number("2"),
+            CalculatorToken.BinaryOp(BinaryOperator.POWER),
+            CalculatorToken.BinaryOp(BinaryOperator.SUBTRACT),
+            CalculatorToken.Number("3")
+        )
+        assertEquals(0.125, evalValue(negExp), 1e-9)
+    }
+
+    @Test
+    fun smallScientificNumbersArePreservedWhileTrigZeroesSnapCleanly() {
+        // 10^-15 must stay 1e-15, not get zeroed out.
+        val tinyPow = listOf(
+            CalculatorToken.Number("10"),
+            CalculatorToken.BinaryOp(BinaryOperator.POWER),
+            CalculatorToken.BinaryOp(BinaryOperator.SUBTRACT),
+            CalculatorToken.Number("15")
+        )
+        val tinyResult = CalculatorMathEngine.evaluate(tinyPow) as EvalResult.Success
+        assertEquals(1e-15, tinyResult.value.toDouble(), 1e-24)
+        assertEquals("1e−15", ExpressionFormatter.formatResult(tinyResult.value))
+
+        // sin(pi) in radians still snaps to 0.
+        val sinPi = listOf(
+            CalculatorToken.PrefixFn(PrefixFunction.SIN),
+            CalculatorToken.Constant(MathConstant.PI),
+            CalculatorToken.RightParen
+        )
+        assertEquals(0.0, evalValue(sinPi, AngleUnit.Rad), 1e-15)
+    }
 }

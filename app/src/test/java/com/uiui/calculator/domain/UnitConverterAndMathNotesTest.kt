@@ -3,6 +3,7 @@ package com.uiui.calculator.domain
 import com.uiui.calculator.ui.components.formatMathNotesSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -79,5 +80,19 @@ class UnitConverterAndMathNotesTest {
         val evaluation = MathNotesEngine.evaluateDocument(doc)
         assertEquals("total = x0 * 3 = 30\ny = x^2", formatMathNotesSummary(evaluation))
         assertEquals("", formatMathNotesSummary(MathNotesEngine.evaluateDocument("just a note")))
+    }
+
+    @Test
+    fun mathNotesHandlesUnaryPowerPrecedenceTinyNumbersAndUndefinedTan() {
+        assertEquals(-9.0, MathNotesEngine.sampleFunctionAt("-x^2", 3.0, emptyMap())!!, 1e-9)
+        assertEquals(-18.0, MathNotesEngine.sampleFunctionAt("-2x^2", 3.0, emptyMap())!!, 1e-9)
+        assertEquals(0.125, MathNotesEngine.evaluateExpression("2^-3")!!, 1e-9)
+        assertEquals(512.0, MathNotesEngine.evaluateExpression("2^3^2")!!, 1e-9)
+
+        assertNull(MathNotesEngine.evaluateExpression("tan(90)", angleUnit = AngleUnit.Deg))
+        assertEquals(0.0, MathNotesEngine.evaluateExpression("sin(180)", angleUnit = AngleUnit.Deg)!!, 1e-15)
+
+        val tinyEval = MathNotesEngine.evaluateDocument("10^-15 =")
+        assertEquals("1e−15", tinyEval.lines.first().inlineResult)
     }
 }

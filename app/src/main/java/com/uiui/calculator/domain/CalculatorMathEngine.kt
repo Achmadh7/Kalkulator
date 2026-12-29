@@ -169,16 +169,32 @@ object CalculatorMathEngine {
 
         val result: Double = when (fn) {
             PrefixFunction.SIN -> {
-                if (angleUnit == AngleUnit.Deg && abs(x % 180.0) < 1e-12) 0.0 else sin(toRad(x))
+                if (angleUnit == AngleUnit.Deg && abs(x % 180.0) < 1e-12) {
+                    0.0
+                } else {
+                    val v = sin(toRad(x))
+                    if (abs(x) > 1e-9 && abs(v) < 1e-14) 0.0 else v
+                }
             }
             PrefixFunction.COS -> {
-                if (angleUnit == AngleUnit.Deg && abs((x - 90.0) % 180.0) < 1e-12) 0.0 else cos(toRad(x))
+                if (angleUnit == AngleUnit.Deg && abs((x - 90.0) % 180.0) < 1e-12) {
+                    0.0
+                } else {
+                    val v = cos(toRad(x))
+                    if (abs(v) < 1e-14) 0.0 else v
+                }
             }
             PrefixFunction.TAN -> {
-                if (angleUnit == AngleUnit.Deg && abs((x - 90.0) % 180.0) < 1e-12) {
+                val rad = toRad(x)
+                if ((angleUnit == AngleUnit.Deg && abs((x - 90.0) % 180.0) < 1e-12) || abs(cos(rad)) < 1e-14) {
                     throw ArithmeticException("Undefined tangent")
                 }
-                if (angleUnit == AngleUnit.Deg && abs(x % 180.0) < 1e-12) 0.0 else tan(toRad(x))
+                if (angleUnit == AngleUnit.Deg && abs(x % 180.0) < 1e-12) {
+                    0.0
+                } else {
+                    val v = tan(rad)
+                    if (abs(x) > 1e-9 && abs(v) < 1e-14) 0.0 else v
+                }
             }
             PrefixFunction.ASIN -> {
                 if (x < -1.0 || x > 1.0) throw ArithmeticException("asin domain")
@@ -288,14 +304,14 @@ object CalculatorMathEngine {
         private data class TermResult(val value: BigDecimal, val endedWithPercent: Boolean)
 
         private fun parseTerm(): TermResult {
-            var first = parsePower()
+            var first = parseUnary()
             var acc = first.value
             var isPurePercent = first.endedWithPercent
             while (!isAtEnd()) {
                 val op = (peek() as? CalculatorToken.BinaryOp)?.op
                 if (op == BinaryOperator.MULTIPLY || op == BinaryOperator.DIVIDE) {
                     consume()
-                    val right = parsePower()
+                    val right = parseUnary()
                     acc = computeBinary(acc, op, right.value)
                     isPurePercent = false
                 } else {
@@ -303,17 +319,6 @@ object CalculatorMathEngine {
                 }
             }
             return TermResult(acc, isPurePercent)
-        }
-
-        private fun parsePower(): TermResult {
-            val base = parseUnary()
-            val op = (peek() as? CalculatorToken.BinaryOp)?.op
-            if (op == BinaryOperator.POWER || op == BinaryOperator.Y_ROOT || op == BinaryOperator.LOG_BASE) {
-                consume()
-                val exponent = parsePower()
-                return TermResult(computeBinary(base.value, op, exponent.value), false)
-            }
-            return base
         }
 
         private fun parseUnary(): TermResult {
@@ -327,7 +332,18 @@ object CalculatorMathEngine {
                 consume()
                 return parseUnary()
             }
-            return parsePostfix()
+            return parsePower()
+        }
+
+        private fun parsePower(): TermResult {
+            val base = parsePostfix()
+            val op = (peek() as? CalculatorToken.BinaryOp)?.op
+            if (op == BinaryOperator.POWER || op == BinaryOperator.Y_ROOT || op == BinaryOperator.LOG_BASE) {
+                consume()
+                val exponent = parseUnary()
+                return TermResult(computeBinary(base.value, op, exponent.value), false)
+            }
+            return base
         }
 
         private fun parsePostfix(): TermResult {
