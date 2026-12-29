@@ -35,6 +35,56 @@ enum class GlassStyle {
     Overlay
 }
 
+enum class GlassHighlightTier {
+    Prominent,
+    Key,
+    Subtle
+}
+
+@Immutable
+data class GlassHighlightSpec(
+    val widthDp: Dp,
+    val blurRadiusDp: Dp,
+    val alpha: Float
+)
+
+fun resolveGlassHighlightSpec(
+    tier: GlassHighlightTier,
+    isDark: Boolean,
+    intensity: Float = 0f
+): GlassHighlightSpec {
+    val t = intensity.coerceIn(0f, 1f)
+    return when (tier) {
+        GlassHighlightTier.Prominent -> {
+            val rest = if (isDark) 0.72f else 0.78f
+            val peak = if (isDark) 0.94f else 0.96f
+            GlassHighlightSpec(
+                widthDp = 0.85.dp,
+                blurRadiusDp = 1.2.dp,
+                alpha = rest + (peak - rest) * t
+            )
+        }
+        GlassHighlightTier.Key -> {
+            val rest = if (isDark) 0.24f else 0.42f
+            val peak = if (isDark) 0.76f else 0.84f
+            GlassHighlightSpec(
+                widthDp = (0.55f + 0.25f * t).dp,
+                blurRadiusDp = 1.6.dp,
+                alpha = rest + (peak - rest) * t
+            )
+        }
+        GlassHighlightTier.Subtle -> {
+            val rest = if (isDark) 0.12f else 0.26f
+            val peak = if (isDark) 0.68f else 0.76f
+            GlassHighlightSpec(
+                widthDp = (0.45f + 0.25f * t).dp,
+                blurRadiusDp = 1.4.dp,
+                alpha = rest + (peak - rest) * t
+            )
+        }
+    }
+}
+
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
 
 fun resolveChromaticDispersion(
@@ -84,6 +134,8 @@ fun Modifier.liquidGlassEffect(
     shape: Shape,
     tintColor: Color,
     style: GlassStyle = GlassStyle.Regular,
+    highlightTier: GlassHighlightTier = GlassHighlightTier.Prominent,
+    highlightBoost: Float = 0f,
     tintAmount: Double = 0.5,
     pressGlow: Float = 0f,
     touchX: Float = 0.5f,
@@ -98,6 +150,12 @@ fun Modifier.liquidGlassEffect(
     val effectiveDispersion = resolveChromaticDispersion(
         requestedDispersion = dispersion,
         isDark = traits.isDark
+    )
+    val highlightIntensity = maxOf(pressGlow, highlightBoost).coerceIn(0f, 1f)
+    val highlightSpec = resolveGlassHighlightSpec(
+        tier = highlightTier,
+        isDark = traits.isDark,
+        intensity = highlightIntensity
     )
 
     this.drawBackdrop(
@@ -114,7 +172,12 @@ fun Modifier.liquidGlassEffect(
             )
         },
         highlight = {
-            if (style == GlassStyle.Clear) Highlight.Ambient else Highlight.Default
+            val base = if (style == GlassStyle.Clear) Highlight.Ambient else Highlight.Default
+            base.copy(
+                width = highlightSpec.widthDp,
+                blurRadius = highlightSpec.blurRadiusDp,
+                alpha = highlightSpec.alpha
+            )
         },
         shadow = {
             if (preset.useShadow) Shadow.Default else null

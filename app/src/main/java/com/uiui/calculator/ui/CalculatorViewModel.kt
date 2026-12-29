@@ -8,6 +8,7 @@ import com.uiui.calculator.data.HistoryRepository
 import com.uiui.calculator.data.MathNotesRepository
 import com.uiui.calculator.domain.CalculatorReducer
 import com.uiui.calculator.domain.MathNotesEngine
+import com.uiui.calculator.domain.MathNotesEvaluationResult
 import com.uiui.calculator.domain.UnitConverter
 import com.uiui.calculator.theme.AppearanceMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -190,21 +191,6 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     )
                 }
                 persistMathNotes(action.text)
-            }
-            is CalculatorAction.InsertMathNoteTemplate -> {
-                var combined = ""
-                _uiState.update { state ->
-                    combined = if (state.mathNotesText.isBlank()) {
-                        action.template
-                    } else {
-                        state.mathNotesText.trimEnd() + "\n\n" + action.template
-                    }
-                    state.copy(
-                        mathNotesText = combined,
-                        mathNotesEval = MathNotesEngine.evaluateDocument(combined, state.core.angleUnit)
-                    )
-                }
-                persistMathNotes(combined)
             }
             CalculatorAction.ClearMathNotes -> {
                 _uiState.update { state ->

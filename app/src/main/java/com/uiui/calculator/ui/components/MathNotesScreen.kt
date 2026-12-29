@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -72,30 +71,6 @@ import com.uiui.calculator.theme.rememberFlexState
 import java.util.Locale
 import kotlin.math.abs
 
-private data class MathNoteTemplate(
-    val title: String,
-    val content: String
-)
-
-private val mathNoteTemplates = listOf(
-    MathNoteTemplate(
-        title = "Budget",
-        content = "harga = 25000\nqty = 4\ndiskon = 0.1\ntotal = harga * qty * (1 - diskon) ="
-    ),
-    MathNoteTemplate(
-        title = "y = sin(x)",
-        content = "y = sin(x) * 2"
-    ),
-    MathNoteTemplate(
-        title = "y = x² − 4",
-        content = "y = x^2 - 4"
-    ),
-    MathNoteTemplate(
-        title = "y = cos(x)",
-        content = "y = cos(x) + 0.5 * x"
-    )
-)
-
 fun formatMathNotesSummary(evaluation: MathNotesEvaluationResult): String {
     return evaluation.lines.mapNotNull { line ->
         when {
@@ -115,7 +90,6 @@ fun MathNotesScreen(
     evaluation: MathNotesEvaluationResult,
     angleUnit: AngleUnit,
     onUpdateNotes: (String) -> Unit,
-    onInsertTemplate: (String) -> Unit,
     onClearNotes: () -> Unit,
     onOpenModeMenu: () -> Unit,
     modifier: Modifier = Modifier
@@ -126,92 +100,12 @@ fun MathNotesScreen(
     val context = LocalContext.current
     val view = LocalView.current
 
-    val pillFill = if (traits.isDark) colors.systemGray5.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.84f)
     val evaluatedLines = remember(evaluation) {
         evaluation.lines.filter { it.inlineResult != null || it.graphExpression != null }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 4.dp)
-            ) {
-                items(mathNoteTemplates) { tpl ->
-                    val chipFlex = rememberFlexState()
-                    Box(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .flexInteraction(chipFlex, variant = FlexVariant.Menu)
-                            .liquidGlassEffect(
-                                shape = Capsule(),
-                                tintColor = pillFill,
-                                style = GlassStyle.Regular,
-                                pressGlow = chipFlex.pressGlow,
-                                touchX = chipFlex.touchX,
-                                touchY = chipFlex.touchY,
-                                dispersion = 0.022f
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button
-                            ) {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                onInsertTemplate(tpl.content)
-                            }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "+ ${tpl.title}",
-                            style = typography.footnote.copy(fontWeight = FontWeight.Medium),
-                            color = colors.label
-                        )
-                    }
-                }
-            }
-
-            if (notesText.isNotBlank()) {
-                val clearFlex = rememberFlexState()
-                Box(
-                    modifier = Modifier
-                        .height(32.dp)
-                        .flexInteraction(clearFlex, variant = FlexVariant.Menu)
-                        .liquidGlassEffect(
-                            shape = Capsule(),
-                            tintColor = colors.systemRed.copy(alpha = 0.22f),
-                            style = GlassStyle.Clear,
-                            pressGlow = clearFlex.pressGlow,
-                            touchX = clearFlex.touchX,
-                            touchY = clearFlex.touchY
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button
-                        ) {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            onClearNotes()
-                        }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Clear",
-                        style = typography.footnote.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.systemRed
-                    )
-                }
-            }
-        }
+        Spacer(modifier = Modifier.height(10.dp))
 
         LazyColumn(
             modifier = Modifier
@@ -241,17 +135,44 @@ fun MathNotesScreen(
                             style = typography.caption1.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.systemOrange
                         )
-                        Text(
-                            text = "Akhiri baris dengan = atau tulis y = f(x)",
-                            style = typography.caption1,
-                            color = colors.tertiaryLabel
-                        )
+                        if (notesText.isNotBlank()) {
+                            val clearFlex = rememberFlexState()
+                            Box(
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .flexInteraction(clearFlex, variant = FlexVariant.Menu)
+                                    .liquidGlassEffect(
+                                        shape = Capsule(),
+                                        tintColor = colors.systemRed.copy(alpha = 0.22f),
+                                        style = GlassStyle.Clear,
+                                        pressGlow = clearFlex.pressGlow,
+                                        touchX = clearFlex.touchX,
+                                        touchY = clearFlex.touchY
+                                    )
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button
+                                    ) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        onClearNotes()
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Clear",
+                                    style = typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.systemRed
+                                )
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp)) {
                         if (notesText.isEmpty()) {
                             Text(
-                                text = "Contoh:\nharga = 25000\nqty = 4\ntotal = harga * qty =\n\ny = sin(x) * 2",
+                                text = "Tulis perhitungan (akhiri dengan =) atau fungsi y = f(x)",
                                 style = typography.body.copy(
                                     lineHeight = 25.sp,
                                     fontFeatureSettings = "tnum"

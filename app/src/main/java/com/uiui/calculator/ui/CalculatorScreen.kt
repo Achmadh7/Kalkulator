@@ -124,7 +124,6 @@ fun CalculatorScreen(
                             evaluation = state.mathNotesEval,
                             angleUnit = state.core.angleUnit,
                             onUpdateNotes = { onAction(CalculatorAction.UpdateMathNotes(it)) },
-                            onInsertTemplate = { onAction(CalculatorAction.InsertMathNoteTemplate(it)) },
                             onClearNotes = { onAction(CalculatorAction.ClearMathNotes) },
                             onOpenModeMenu = {
                                 onAction(CalculatorAction.SetModeMenuVisible(!state.isModeMenuVisible))

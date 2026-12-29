@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.UnevenRoundedRectangle
@@ -83,6 +89,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class HistorySheetDetent {
@@ -162,6 +169,103 @@ fun HistoryGlassSheet(
 
     val stepThresholdPx = with(density) { 56.dp.toPx() }
     val dismissThresholdPx = with(density) { 104.dp.toPx() }
+    val listState = rememberLazyListState()
+
+    fun applySheetDragDelta(dragAmount: Float) {
+        activeDragDeltaPx += dragAmount
+        if (traits.isLandscape) {
+            scope.launch {
+                dismissOffsetY.snapTo((dismissOffsetY.value + dragAmount).coerceAtLeast(0f))
+            }
+        } else if (detent == HistorySheetDetent.Medium && activeDragDeltaPx > 0f) {
+            scope.launch {
+                dismissOffsetY.snapTo(activeDragDeltaPx * 0.85f)
+            }
+        } else {
+            scope.launch {
+                dismissOffsetY.snapTo(0f)
+            }
+        }
+    }
+
+    fun settleSheetDrag(velocityY: Float = 0f) {
+        val delta = activeDragDeltaPx + (velocityY * 0.08f)
+        activeDragDeltaPx = 0f
+        if (traits.isLandscape) {
+            scope.launch {
+                if (dismissOffsetY.value + (velocityY * 0.08f) > dismissThresholdPx) {
+                    onDismiss()
+                } else {
+                    dismissOffsetY.animateTo(0f, GlassSpring.sheet())
+                }
+            }
+        } else {
+            val outcome = resolveSheetDragOutcome(
+                currentDetent = detent,
+                dragDeltaPx = delta,
+                stepThresholdPx = stepThresholdPx,
+                dismissThresholdPx = dismissThresholdPx
+            )
+            when (outcome) {
+                SheetDragOutcome.SnapLarge -> {
+                    detent = HistorySheetDetent.Large
+                    scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
+                }
+                SheetDragOutcome.SnapMedium -> {
+                    detent = HistorySheetDetent.Medium
+                    scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
+                }
+                SheetDragOutcome.Dismiss -> {
+                    onDismiss()
+                }
+            }
+        }
+    }
+
+    val sheetNestedScroll = remember(traits.isLandscape, detent) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.y == 0f) return Offset.Zero
+                val draggingSheet = abs(activeDragDeltaPx) > 0.5f || dismissOffsetY.value > 0.5f
+                if (draggingSheet) {
+                    if (detent == HistorySheetDetent.Large && activeDragDeltaPx > 0f && activeDragDeltaPx + available.y <= 0f) {
+                        val consumed = -activeDragDeltaPx
+                        activeDragDeltaPx = 0f
+                        scope.launch { dismissOffsetY.snapTo(0f) }
+                        return Offset(0f, consumed)
+                    }
+                    applySheetDragDelta(available.y)
+                    return Offset(0f, available.y)
+                }
+                if (!traits.isLandscape && detent == HistorySheetDetent.Medium && available.y < 0f) {
+                    applySheetDragDelta(available.y)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                if (available.y > 0f) {
+                    applySheetDragDelta(available.y)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (abs(activeDragDeltaPx) > 0.5f || dismissOffsetY.value > 0.5f) {
+                    settleSheetDrag(velocityY = available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
 
     val baseFraction = if (traits.isLandscape) {
         0.88f
@@ -263,62 +367,13 @@ fun HistoryGlassSheet(
                         .fillMaxWidth()
                         .pointerInput(traits.isLandscape, detent) {
                             detectVerticalDragGestures(
-                                onDragStart = {
-                                    activeDragDeltaPx = 0f
-                                },
-                                onDragEnd = {
-                                    val delta = activeDragDeltaPx
-                                    activeDragDeltaPx = 0f
-                                    if (traits.isLandscape) {
-                                        scope.launch {
-                                            if (dismissOffsetY.value > dismissThresholdPx) {
-                                                onDismiss()
-                                            } else {
-                                                dismissOffsetY.animateTo(0f, GlassSpring.sheet())
-                                            }
-                                        }
-                                    } else {
-                                        val outcome = resolveSheetDragOutcome(
-                                            currentDetent = detent,
-                                            dragDeltaPx = delta,
-                                            stepThresholdPx = stepThresholdPx,
-                                            dismissThresholdPx = dismissThresholdPx
-                                        )
-                                        when (outcome) {
-                                            SheetDragOutcome.SnapLarge -> {
-                                                detent = HistorySheetDetent.Large
-                                                scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
-                                            }
-                                            SheetDragOutcome.SnapMedium -> {
-                                                detent = HistorySheetDetent.Medium
-                                                scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
-                                            }
-                                            SheetDragOutcome.Dismiss -> {
-                                                onDismiss()
-                                            }
-                                        }
-                                    }
-                                },
+                                onDragStart = { activeDragDeltaPx = 0f },
+                                onDragEnd = { settleSheetDrag() },
                                 onDragCancel = {
                                     activeDragDeltaPx = 0f
                                     scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
                                 },
-                                onVerticalDrag = { _, dragAmount ->
-                                    activeDragDeltaPx += dragAmount
-                                    if (traits.isLandscape) {
-                                        scope.launch {
-                                            dismissOffsetY.snapTo((dismissOffsetY.value + dragAmount).coerceAtLeast(0f))
-                                        }
-                                    } else if (detent == HistorySheetDetent.Medium && activeDragDeltaPx > 0f) {
-                                        scope.launch {
-                                            dismissOffsetY.snapTo(activeDragDeltaPx * 0.85f)
-                                        }
-                                    } else {
-                                        scope.launch {
-                                            dismissOffsetY.snapTo(0f)
-                                        }
-                                    }
-                                }
+                                onVerticalDrag = { _, dragAmount -> applySheetDragDelta(dragAmount) }
                             )
                         }
                 ) {
@@ -472,15 +527,33 @@ fun HistoryGlassSheet(
                 if (entries.isEmpty()) {
                     HistoryEmptyState(
                         title = "No History",
-                        subtitle = "Calculations you complete will appear here."
+                        subtitle = "Calculations you complete will appear here.",
+                        modifier = Modifier.pointerInput(traits.isLandscape, detent) {
+                            detectVerticalDragGestures(
+                                onDragStart = { activeDragDeltaPx = 0f },
+                                onDragEnd = { settleSheetDrag() },
+                                onDragCancel = {
+                                    activeDragDeltaPx = 0f
+                                    scope.launch { dismissOffsetY.animateTo(0f, GlassSpring.sheet()) }
+                                },
+                                onVerticalDrag = { _, dragAmount -> applySheetDragDelta(dragAmount) }
+                            )
+                        }
                     )
                 } else {
                     val grouped = remember(entries) { groupHistoryByDate(entries) }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .nestedScroll(sheetNestedScroll)
                     ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                         grouped.forEach { (bucket, bucketEntries) ->
                             item(key = "section_${bucket.name}") {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -525,6 +598,7 @@ fun HistoryGlassSheet(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
@@ -535,12 +609,13 @@ fun HistoryGlassSheet(
 @Composable
 private fun HistoryEmptyState(
     title: String,
-    subtitle: String
+    subtitle: String,
+    modifier: Modifier = Modifier
 ) {
     val colors = LiquidGlassTheme.colors
     val typography = LiquidGlassTheme.typography
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(32.dp),
         contentAlignment = Alignment.Center

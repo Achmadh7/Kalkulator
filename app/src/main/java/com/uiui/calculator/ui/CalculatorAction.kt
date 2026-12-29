@@ -53,7 +53,6 @@ sealed interface CalculatorAction {
     data class SelectConvertUnit(val unit: ConversionUnit) : CalculatorAction
 
     data class UpdateMathNotes(val text: String) : CalculatorAction
-    data class InsertMathNoteTemplate(val template: String) : CalculatorAction
     data object ClearMathNotes : CalculatorAction
 
     data class PasteText(val text: String) : CalculatorAction

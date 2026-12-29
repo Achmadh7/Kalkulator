@@ -119,4 +119,18 @@ class LiquidGlassThemeTest {
         assertEquals(0f, computeSwitchLensExpansion(1f), 1e-5f)
         assertEquals(0f, computeSwitchLensExpansion(-0.2f), 1e-5f)
     }
+
+    @Test
+    fun highlightHierarchySoftensDenseKeypadsAndBoostsOnPress() {
+        val prominent = resolveGlassHighlightSpec(GlassHighlightTier.Prominent, isDark = true, intensity = 0f)
+        val keyRest = resolveGlassHighlightSpec(GlassHighlightTier.Key, isDark = true, intensity = 0f)
+        val sciRest = resolveGlassHighlightSpec(GlassHighlightTier.Subtle, isDark = true, intensity = 0f)
+        val keyPressed = resolveGlassHighlightSpec(GlassHighlightTier.Key, isDark = true, intensity = 1f)
+        val sciPressed = resolveGlassHighlightSpec(GlassHighlightTier.Subtle, isDark = true, intensity = 1f)
+
+        assertTrue(prominent.alpha > keyRest.alpha)
+        assertTrue(keyRest.alpha > sciRest.alpha)
+        assertTrue(keyPressed.alpha > keyRest.alpha + 0.4f)
+        assertTrue(sciPressed.alpha > sciRest.alpha + 0.4f)
+    }
 }

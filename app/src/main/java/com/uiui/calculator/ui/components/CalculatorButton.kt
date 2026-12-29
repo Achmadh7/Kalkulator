@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kyant.shapes.Capsule
 import com.uiui.calculator.theme.FlexVariant
+import com.uiui.calculator.theme.GlassHighlightTier
 import com.uiui.calculator.theme.GlassStyle
 import com.uiui.calculator.theme.GlassSpring
 import com.uiui.calculator.theme.LiquidGlassTheme
@@ -87,6 +88,13 @@ fun CalculatorKeyButton(
         else -> 0.55
     }
 
+    val highlightTier = if (tone == CalculatorKeyTone.Scientific) {
+        GlassHighlightTier.Subtle
+    } else {
+        GlassHighlightTier.Key
+    }
+    val activeRimBoost = if (isActive) 0.55f else 0f
+
     Box(
         modifier = modifier
             // Elevate pressed key above neighbors so the 1.03x press scale does not clip.
@@ -100,6 +108,8 @@ fun CalculatorKeyButton(
                 shape = shape,
                 tintColor = animatedSurface,
                 style = GlassStyle.Regular,
+                highlightTier = highlightTier,
+                highlightBoost = activeRimBoost,
                 tintAmount = tintAmount,
                 pressGlow = flexState.pressGlow,
                 touchX = flexState.touchX,

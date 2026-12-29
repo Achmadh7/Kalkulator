@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -416,28 +417,55 @@ private fun ClipboardGlassPill(
 ) {
     val colors = LiquidGlassTheme.colors
     val typography = LiquidGlassTheme.typography
+    val view = LocalView.current
 
     GlassButtonGroup(
-        modifier = modifier.padding(horizontal = 2.dp),
+        modifier = modifier
+            .height(40.dp)
+            .padding(horizontal = 2.dp),
         tintColor = colors.sheetSurface,
         tintAmount = 0.68
     ) {
-        Text(
-            text = "Copy",
-            style = typography.subheadline.copy(fontWeight = FontWeight.Medium),
-            color = colors.label,
+        Box(
             modifier = Modifier
-                .clickable(onClick = onCopy)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
-        )
-        GlassGroupDivider(height = 16.dp)
-        Text(
-            text = "Paste",
-            style = typography.subheadline.copy(fontWeight = FontWeight.Medium),
-            color = colors.label,
+                .height(40.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button
+                ) {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onCopy()
+                }
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Copy",
+                style = typography.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.label
+            )
+        }
+        GlassGroupDivider(height = 18.dp)
+        Box(
             modifier = Modifier
-                .clickable(onClick = onPaste)
-                .padding(horizontal = 16.dp, vertical = 9.dp)
-        )
+                .height(40.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button
+                ) {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onPaste()
+                }
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Paste",
+                style = typography.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.label
+            )
+        }
     }
 }
