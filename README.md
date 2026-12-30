@@ -1,6 +1,6 @@
 # Calculator
 
-An Android calculator built with Jetpack Compose and GPU glass refraction, based on the iOS 18 and iOS 26 Calculator.
+An Android calculator built with Jetpack Compose and GPU glass refraction, inspired by the iOS 18 and iOS 26 Calculator.
 
 ## Features
 
@@ -87,3 +87,7 @@ The debug APK is output to `app/build/outputs/apk/debug/app-debug.apk`. Unit tes
 - Author: [Achmadh7](https://github.com/Achmadh7)
 - [AndroidLiquidGlass (Backdrop & Shapes)](https://github.com/Kyant0/AndroidLiquidGlass) by Kyant (`io.github.kyant0:backdrop`, `io.github.kyant0:shapes`) for Compose backdrop capture, blur, vibrancy, lens refraction, chromatic aberration, and G2 continuous shapes.
 - [Liquid Glass UI](https://liquidglass.onemorethink.dev/) by Bilal Gürşen for the interaction patterns (press swell with touch highlights, grouped glass buttons, sliding tab lenses, slide to confirm, and toast sweeps).
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
