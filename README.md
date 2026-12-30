@@ -91,3 +91,5 @@ The debug APK is output to `app/build/outputs/apk/debug/app-debug.apk`. Unit tes
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+Copyright © 2026 HenshinOS · Achmadh7.
